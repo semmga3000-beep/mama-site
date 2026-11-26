@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Админка</title>
+<style>body{font-family:system-ui,sans-serif;max-width:700px;margin:auto;padding:16px;background:#faf6f1}
+section{background:#fff;border-radius:12px;padding:14px;margin-bottom:14px}input,textarea{width:100%;box-sizing:border-box;padding:8px;margin:4px 0 10px;border:1px solid #ccc;border-radius:8px}
+button{padding:10px 16px;border:0;border-radius:8px;background:#b5651d;color:#fff;cursor:pointer;margin:4px 0}.del{background:#c33}.item{border:1px dashed #ccc;padding:10px;border-radius:8px;margin-bottom:8px}
+img{max-width:100%;max-height:120px}#msg{font-weight:bold}</style></head><body>
+<div id="login"><h2>Вход</h2><input id="pw" type="password" placeholder="Пароль"><button onclick="load()">Войти</button><div id="err"></div></div>
+<div id="app" hidden>
+<section><h2>Контакты (на весь сайт)</h2><div id="cf"></div></section>
+<section><h2>Рекламные баннеры</h2><div id="bl"></div><button onclick="addBanner()">+ Добавить баннер</button></section>
+<section><h2>Магазины Ozon</h2><p>Ключи берутся в кабинете продавца Ozon: Настройки → API ключи.</p><div id="sl"></div><button onclick="addShop()">+ Добавить магазин</button></section>
+<button onclick="save()" style="width:100%;font-size:18px">💾 Сохранить всё</button><p id="msg"></p></div>
+<script>
+const F={siteName:'Название сайта',slogan:'Подзаголовок',phone:'Телефон',telegram:'Telegram',whatsapp:'WhatsApp',vk:'ВКонтакте',email:'Почта',address:'Адрес',note:'Текст для покупателей'};
+let D,P='';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){P=pw.value;const r=await fetch('/api/admin',{headers:{'x-pass':P}});if(!r.ok){err.textContent='Неверный пароль';return}
+ D=await r.json();login.hidden=true;app.hidden=false;
+ cf.innerHTML=Object.entries(F).map(([k,l])=>`${l}<input data-k="${k}" value="${esc(D.contacts[k])}">`).join('');draw()}
+function draw(){
+ bl.innerHTML=D.banners.map((b,i)=>`<div class="item">${b.img?`<img src="${esc(b.img)}">`:''}<br>Картинка: <input type="file" accept="image/*" onchange="pic(${i},this)">
+ Ссылка при нажатии (необязательно)<input value="${esc(b.link)}" oninput="D.banners[${i}].link=this.value"><button class="del" onclick="D.banners.splice(${i},1);draw()">Удалить</button></div>`).join('');
+ sl.innerHTML=D.shops.map((s,i)=>`<div class="item">Название<input value="${esc(s.name)}" oninput="D.shops[${i}].name=this.value">
+ Ссылка на магазин<input value="${esc(s.link)}" oninput="D.shops[${i}].link=this.value">
+ Client ID<input value="${esc(s.clientId)}" oninput="D.shops[${i}].clientId=this.value">
+ API ключ<input value="${esc(s.apiKey)}" oninput="D.shops[${i}].apiKey=this.value"><button class="del" onclick="D.shops.splice(${i},1);draw()">Удалить</button></div>`).join('')}
+function addBanner(){D.banners.push({img:'',link:''});draw()}
+function addShop(){D.shops.push({name:'',link:'',clientId:'',apiKey:''});draw()}
+function pic(i,inp){const f=inp.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,1400/im.width);
+ c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D.banners[i].img=c.toDataURL('image/jpeg',.8);draw()};im.src=URL.createObjectURL(f)}
+async function save(){msg.textContent='Сохраняю и загружаю товары…';cf.querySelectorAll('input').forEach(i=>D.contacts[i.dataset.k]=i.value);
+ const r=await(await fetch('/api/admin',{method:'POST',headers:{'x-pass':P,'Content-Type':'application/json'},body:JSON.stringify(D)})).json();
+ msg.textContent=r.ok?`✅ Сохранено. Товаров загружено: ${r.count}`+(r.errors.length?' ⚠️ '+r.errors.join('; '):''):'Ошибка: '+r.error}
+</script></body></html>

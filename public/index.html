@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Инструменты для глины</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#faf6f1;color:#3b2f2a}
+header{background:#b5651d;color:#fff;padding:20px;text-align:center}h1{margin:0}
+.wrap{max-width:1100px;margin:auto;padding:16px}
+.banners{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory}
+.banners a{flex:0 0 100%;scroll-snap-align:start}.banners img{width:100%;border-radius:14px;display:block}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tabs button{border:0;padding:8px 14px;border-radius:20px;background:#eadbcc;cursor:pointer}.tabs .on{background:#b5651d;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.card{background:#fff;border-radius:14px;padding:10px;display:flex;flex-direction:column;box-shadow:0 1px 4px #0001}
+.card img{width:100%;aspect-ratio:1;object-fit:contain}.card .n{font-size:14px;flex:1;margin:6px 0}
+.card b{font-size:18px}.card a{margin-top:8px;text-align:center;background:#005bff;color:#fff;padding:8px;border-radius:10px;text-decoration:none}
+#contacts{background:#fff;border-radius:14px;padding:16px;margin-top:24px}
+</style></head><body>
+<header><h1 id="title">Инструменты для глины</h1><div id="sub"></div></header>
+<div class="wrap"><div class="banners" id="banners"></div><div class="tabs" id="tabs"></div><div class="grid" id="grid">Загрузка…</div>
+<div id="contacts"></div></div>
+<script>
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+fetch('/api/public').then(r=>r.json()).then(d=>{
+ const c=d.contacts||{};if(c.siteName){title.textContent=c.siteName;document.title=c.siteName}sub.textContent=c.slogan||'';
+ banners.innerHTML=d.banners.map(b=>`<a href="${esc(b.link)||'#'}" target="_blank"><img src="${esc(b.img)}"></a>`).join('');
+ let cur='';const show=()=>{tabs.innerHTML=['',...d.shops.map(s=>s.name)].map(n=>`<button class="${n===cur?'on':''}" data-n="${esc(n)}">${esc(n)||'Все товары'}</button>`).join('');
+  tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{cur=b.dataset.n;show()});
+  const p=d.products.filter(x=>!cur||x.shop===cur);
+  grid.innerHTML=p.length?p.map(x=>`<div class="card"><img src="${esc(x.img)}" loading="lazy"><div class="n">${esc(x.name)}</div><b>${x.price?Math.round(x.price)+' ₽':''}</b><a href="${esc(x.url)}" target="_blank">Смотреть на Ozon</a></div>`).join(''):'Товаров пока нет'};
+ show();
+ const rows=[['📞 Телефон',c.phone],['✈️ Telegram',c.telegram],['💬 WhatsApp',c.whatsapp],['🔵 ВКонтакте',c.vk],['✉️ Почта',c.email],['📍 Адрес',c.address]].filter(r=>r[1]);
+ contacts.innerHTML=`<h2>Контакты</h2>${c.note?`<p>${esc(c.note)}</p>`:''}`+rows.map(r=>`<p>${r[0]}: ${esc(r[1])}</p>`).join('');
+});
+</script></body></html>
