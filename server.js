@@ -32,7 +32,7 @@ async function shopProducts(s) {
     for (const it of info.items || info.result?.items || []) {
       const img = Array.isArray(it.primary_image) ? it.primary_image[0] : it.primary_image || (it.images || [])[0];
       const sku = it.sku || it.sources?.[0]?.sku || it.fbo_sku || it.fbs_sku;
-      out.push({ shop: s.name, name: it.name, price: it.price, img, url: sku ? 'https://www.ozon.ru/product/' + sku : s.link });
+      out.push({ id: it.id, shopIdx: s._i, shop: s.name, name: it.name, price: it.price, img, url: sku ? 'https://www.ozon.ru/product/' + sku : s.link });
     }
   }
   return out;
@@ -41,7 +41,8 @@ let cache = { t: 0, items: [], errors: [] };
 async function products(force) {
   if (!force && Date.now() - cache.t < 30 * 60 * 1000) return cache;
   const d = await getData(), items = [], errors = [];
-  for (const s of d.shops) {
+  for (const [i, s] of d.shops.entries()) {
+    s._i = i;
     try { items.push(...await shopProducts(s)); } catch (e) { errors.push(e.message); }
   }
   return (cache = { t: Date.now(), items, errors });
@@ -51,6 +52,19 @@ async function products(force) {
 app.get('/api/public', async (req, res) => {
   const d = await getData(), p = await products();
   res.json({ contacts: d.contacts, banners: d.banners, shops: d.shops.map(s => ({ name: s.name, link: s.link })), products: p.items });
+});
+
+const descCache = {};
+app.get('/api/desc', async (req, res) => {
+  const k = req.query.shop + ':' + req.query.id;
+  if (descCache[k] === undefined) {
+    try {
+      const s = (await getData()).shops[+req.query.shop];
+      const r = await ozon(s, '/v1/product/info/description', { product_id: +req.query.id });
+      descCache[k] = (r.result && r.result.description) || '';
+    } catch (e) { return res.json({ text: '' }); }
+  }
+  res.json({ text: descCache[k] });
 });
 
 // ---- Админка ----
