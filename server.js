@@ -68,7 +68,17 @@ app.get('/api/desc', async (req, res) => {
 });
 
 // ---- Админка ----
-const auth = (req, res, next) => (PASS && req.get('x-pass') === PASS ? next() : res.status(401).json({ error: 'Неверный пароль' }));
+app.set('trust proxy', 1);
+const fails = {};
+const crypto = require('crypto');
+const same = (a, b) => { a = Buffer.from(String(a || '')); b = Buffer.from(String(b || '')); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+const auth = (req, res, next) => {
+  const f = fails[req.ip] || { n: 0, t: 0 };
+  if (f.n >= 5 && Date.now() - f.t < 15 * 60 * 1000) return res.status(429).json({ error: 'Слишком много попыток. Подождите 15 минут' });
+  if (PASS && same(req.get('x-pass'), PASS)) { delete fails[req.ip]; return next(); }
+  fails[req.ip] = { n: f.n + 1, t: Date.now() };
+  res.status(401).json({ error: 'Неверный пароль' });
+};
 const HIDE = '••••••';
 app.get('/api/admin', auth, async (req, res) => {
   const d = await getData();

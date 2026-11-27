@@ -15,7 +15,7 @@ img{max-width:100%;max-height:120px}#msg{font-weight:bold}</style></head><body>
 const F={siteName:'Название сайта',slogan:'Подзаголовок',phone:'Телефон',telegram:'Telegram',whatsapp:'WhatsApp',vk:'ВКонтакте',email:'Почта',address:'Адрес',bot:'Ссылка на Telegram-бота или чат (t.me/...)',note:'Текст для покупателей'};
 let D,P='';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-async function load(){P=pw.value;const r=await fetch('/api/admin',{headers:{'x-pass':P}});if(!r.ok){err.textContent='Неверный пароль';return}
+async function load(){P=pw.value;const r=await fetch('/api/admin',{headers:{'x-pass':P}});if(!r.ok){err.textContent=(await r.json()).error;return}
  D=await r.json();login.hidden=true;app.hidden=false;
  cf.innerHTML=Object.entries(F).map(([k,l])=>`${l}<input data-k="${k}" value="${esc(D.contacts[k])}">`).join('');draw()}
 function draw(){
