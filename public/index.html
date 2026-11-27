@@ -10,7 +10,8 @@ header img{height:52px;width:52px;object-fit:contain;border-radius:10px;backgrou
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
 .tabs button{border:0;padding:8px 14px;border-radius:20px;background:#eadbcc;cursor:pointer}.tabs .on{background:#b5651d;color:#fff}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}@media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr)}}
-.card{background:#fff;border-radius:14px;padding:10px;cursor:pointer;box-shadow:0 1px 4px #0001}
+.heart{position:absolute;top:14px;right:14px;font-size:22px;background:#fffc;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center}
+.card{position:relative;background:#fff;border-radius:14px;padding:10px;cursor:pointer;box-shadow:0 1px 4px #0001}
 .card img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px}.card .n{font-size:15px;margin:8px 0 4px}.card b{font-size:18px}
 .prod{display:grid;grid-template-columns:3fr 2fr;gap:16px;background:#fff;border-radius:14px;padding:16px}@media(max-width:600px){.prod{grid-template-columns:1fr}}
 .prod img{width:100%;border-radius:12px;object-fit:contain}.prod h2{margin:0 0 8px}.price{font-size:26px;font-weight:bold;margin-bottom:14px}
@@ -25,6 +26,10 @@ nav a{text-decoration:none;color:#3b2f2a;font-size:12px;text-align:center}nav a 
 <nav><a href="#" id="nHome" class="on"><span>🏠</span>Главная</a><a id="nChat" target="_blank"><span>💬</span>Чат</a><a href="#account" id="nAcc"><span>👤</span>Аккаунт</a></nav>
 <script>
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const st={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const key=x=>x.shop+'|'+x.id;const byKey=k=>D.products.findIndex(x=>key(x)===k);
+const isFav=x=>st.get('fav',[]).includes(key(x));
+function fav(i,ev){ev&&ev.stopPropagation();const k=key(D.products[i]);let f=st.get('fav',[]);f=f.includes(k)?f.filter(z=>z!==k):[k,...f];st.set('fav',f);route()}
 const rub=p=>p?Math.round(p)+' ₽':'';let D,cur='';
 const link=u=>!u?'#':/^https?:/.test(u)?u:'https://'+u.replace(/^@/,'t.me/');
 fetch('/api/public').then(r=>r.json()).then(d=>{D=d;const c=d.contacts||{};
@@ -36,17 +41,28 @@ function route(){const h=location.hash;nHome.className=h=='#account'?'':'on';nAc
 function home(){const p=D.products.filter(x=>!cur||x.shop===cur);
  main.innerHTML=`<div class="banners">${D.banners.map(b=>`<a href="${esc(b.link)||'#'}" target="_blank"><img src="${esc(b.img)}"></a>`).join('')}</div>
  <div class="tabs">${['',...D.shops.map(s=>s.name)].map(n=>`<button class="${n===cur?'on':''}" data-n="${esc(n)}">${esc(n)||'Все товары'}</button>`).join('')}</div>
- <div class="grid">${p.length?p.map(x=>`<div class="card" onclick="location.hash='p${D.products.indexOf(x)}'"><img src="${esc(x.img)}" loading="lazy"><div class="n">${esc(x.name)}</div><b>${rub(x.price)}</b></div>`).join(''):'Товаров пока нет'}</div>`+contacts();
+ <div class="grid">${p.length?p.map(x=>`<div class="card" onclick="location.hash='p${D.products.indexOf(x)}'"><span class="heart" onclick="fav(${D.products.indexOf(x)},event)">${isFav(x)?'❤️':'🤍'}</span><img src="${esc(x.img)}" loading="lazy"><div class="n">${esc(x.name)}</div><b>${rub(x.price)}</b></div>`).join(''):'Товаров пока нет'}</div>`+contacts();
  main.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{cur=b.dataset.n;home()})}
 function product(i){const x=D.products[i];if(!x)return home();const c=D.contacts;
+ st.set('hist',[key(x),...st.get('hist',[]).filter(z=>z!==key(x))].slice(0,30));
  main.innerHTML=`<button class="back" onclick="history.back()">← Назад</button><div class="prod"><img src="${esc(x.img)}"><div>
  <h2>${esc(x.name)}</h2><div class="price">${rub(x.price)}</div>
  <a class="btn direct" href="${esc(link(c.bot||c.telegram))}" target="_blank">Купить у нас напрямую</a>
  <a class="btn oz" href="${esc(x.url)}" target="_blank">Купить на Ozon</a>
+ <button class="btn" style="background:#eadbcc;color:#3b2f2a;border:0;width:100%;cursor:pointer" onclick="fav(${i})">${isFav(x)?'❤️ В избранном':'🤍 В избранное'}</button>
  ${c.logo?`<img src="${c.logo}" style="width:90px;display:block;margin:10px auto">`:''}</div></div>
  <div class="box desc" id="desc">Загрузка описания…</div>`;
  fetch(`/api/desc?shop=${x.shopIdx}&id=${x.id}`).then(r=>r.json()).then(r=>desc.innerHTML=r.text?'<b>Описание</b>\n'+r.text.replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,''):'Описание пока не добавлено')}
-function account(){main.innerHTML=`<div class="box"><h2>Аккаунт</h2><p>Скоро здесь можно будет войти и поставить аватарку.</p></div>`+contacts()}
+function mini(ks){const p=ks.map(byKey).filter(i=>i>=0);return p.length?`<div class="grid">${p.map(i=>{const x=D.products[i];return `<div class="card" onclick="location.hash='p${i}'"><img src="${esc(x.img)}"><div class="n">${esc(x.name)}</div><b>${rub(x.price)}</b></div>`}).join('')}</div>`:'<p>Пока пусто</p>'}
+function account(){const a=st.get('acc',{});
+ main.innerHTML=`<div class="box" style="text-align:center"><label style="cursor:pointer"><img src="${a.ava||'data:image/svg+xml,'+encodeURIComponent('<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><rect width=\'100\' height=\'100\' fill=\'#eadbcc\'/><text x=\'50\' y=\'62\' font-size=\'40\' text-anchor=\'middle\'>👤</text></svg>')}" style="width:110px;height:110px;border-radius:50%;object-fit:cover"><input type="file" accept="image/*" hidden onchange="ava(this)"></label>
+ <div style="font-size:12px;opacity:.7">нажми на фото, чтобы поменять</div>
+ <input id="nm" placeholder="Твоё имя" value="${esc(a.name)}" onchange="const a=st.get('acc',{});a.name=this.value;st.set('acc',a)" style="margin-top:10px;padding:10px;border-radius:10px;border:1px solid #ccc;font-size:16px;text-align:center"></div>
+ <div class="box" style="margin-top:16px"><h2>❤️ Избранное</h2>${mini(st.get('fav',[]))}</div>
+ <div class="box" style="margin-top:16px"><h2>🕒 Вы смотрели</h2>${mini(st.get('hist',[]))}</div>
+ <p style="font-size:12px;opacity:.6;text-align:center">Избранное и история хранятся на этом устройстве</p>`}
+function ava(inp){const f=inp.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=200;const s=Math.min(im.width,im.height);
+ c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,200,200);const a=st.get('acc',{});a.ava=c.toDataURL('image/jpeg',.8);st.set('acc',a);account()};im.src=URL.createObjectURL(f)}
 function contacts(){const c=D.contacts;const rows=[['📞 Телефон',c.phone],['✈️ Telegram',c.telegram],['💬 WhatsApp',c.whatsapp],['🔵 ВКонтакте',c.vk],['✉️ Почта',c.email],['📍 Адрес',c.address]].filter(r=>r[1]);
  return `<div class="box" style="margin-top:24px"><h2>Контакты</h2>${c.note?`<p>${esc(c.note)}</p>`:''}${rows.map(r=>`<p>${r[0]}: ${esc(r[1])}</p>`).join('')}</div>`}
 </script></body></html>
